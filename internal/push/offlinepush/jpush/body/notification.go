@@ -15,14 +15,16 @@
 package body
 
 import (
+	"strings"
+
 	"github.com/openimsdk/open-im-server/v3/internal/push/offlinepush/options"
 	"github.com/openimsdk/open-im-server/v3/pkg/common/config"
 )
 
 type Notification struct {
-	Alert   string  `json:"alert,omitempty"`
-	Android Android `json:"android,omitempty"`
-	IOS     Ios     `json:"ios,omitempty"`
+	Alert   string   `json:"alert,omitempty"`
+	Android *Android `json:"android,omitempty"`
+	IOS     *Ios     `json:"ios,omitempty"`
 }
 
 type Android struct {
@@ -46,27 +48,96 @@ type IosAlert struct {
 	Body  string `json:"body,omitempty"`
 }
 
-func (n *Notification) SetAlert(alert string, title string, opts *options.Opts) {
+type Notification3rd struct {
+	Android *Android `json:"android,omitempty"`
+	IOS     *Ios     `json:"ios,omitempty"`
+}
+
+func (n *Notification) ensureAndroid() *Android {
+	if n.Android == nil {
+		n.Android = &Android{}
+	}
+	return n.Android
+}
+
+func (n *Notification) ensureIOS() *Ios {
+	if n.IOS == nil {
+		n.IOS = &Ios{}
+	}
+	return n.IOS
+}
+
+func (n *Notification) SetAndroidAlert(alert string, title string) {
 	n.Alert = alert
-	n.Android.Alert = alert
-	n.Android.Title = title
-	n.IOS.Alert.Body = alert
-	n.IOS.Alert.Title = title
-	n.IOS.Sound = opts.IOSPushSound
-	if opts.IOSBadgeCount {
-		n.IOS.Badge = "+1"
+	android := n.ensureAndroid()
+	android.Alert = alert
+	android.Title = normalizeAndroidNotificationTitle(title, alert)
+}
+
+func (n *Notification) SetIOSAlert(alert string, title string, opts *options.Opts) {
+	n.Alert = alert
+	ios := n.ensureIOS()
+	ios.Alert.Title = normalizeNotificationTitle(title, alert)
+	ios.Alert.Body = alert
+	if opts != nil {
+		ios.Sound = opts.IOSPushSound
+		if opts.IOSBadgeCount {
+			ios.Badge = "+1"
+		}
 	}
 }
 
+func (n *Notification) SetAndroidExtras(extras map[string]string) {
+	n.ensureAndroid().Extras = extras
+}
+
+func (n *Notification) SetIOSExtras(extras map[string]string) {
+	n.ensureIOS().Extras = extras
+}
+
+func (n *Notification) SetAlert(alert string, title string, opts *options.Opts) {
+	n.SetAndroidAlert(alert, title)
+	n.SetIOSAlert(alert, title, opts)
+}
+
 func (n *Notification) SetExtras(extras map[string]string) {
-	n.IOS.Extras = extras
-	n.Android.Extras = extras
+	n.SetIOSExtras(extras)
+	n.SetAndroidExtras(extras)
 }
 
 func (n *Notification) SetAndroidIntent(pushConf *config.Push) {
-	n.Android.Intent.URL = pushConf.JPush.PushIntent
+	n.ensureAndroid().Intent.URL = pushConf.JPush.PushIntent
 }
 
 func (n *Notification) IOSEnableMutableContent() {
-	n.IOS.MutableContent = true
+	n.ensureIOS().MutableContent = true
+}
+
+func (n *Notification3rd) SetAndroid(alert string, title string, extras map[string]string, pushConf *config.Push) {
+	android := Android{
+		Alert:  alert,
+		Title:  normalizeAndroidNotificationTitle(title, alert),
+		Extras: extras,
+	}
+	android.Intent.URL = pushConf.JPush.PushIntent
+	n.Android = &android
+}
+
+func normalizeAndroidNotificationTitle(title string, alert string) string {
+	normalized := normalizeNotificationTitle(title, alert)
+	if normalized == "" {
+		return "宠业家"
+	}
+	return normalized
+}
+
+func normalizeNotificationTitle(title string, alert string) string {
+	trimmed := strings.TrimSpace(title)
+	if trimmed == "" || trimmed == strings.TrimSpace(alert) {
+		return ""
+	}
+	if strings.HasPrefix(trimmed, "[") && strings.HasSuffix(trimmed, "]") {
+		return ""
+	}
+	return trimmed
 }
