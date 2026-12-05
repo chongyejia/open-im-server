@@ -106,7 +106,9 @@ func (n *Notification) SetExtras(extras map[string]string) {
 }
 
 func (n *Notification) SetAndroidIntent(pushConf *config.Push) {
-	n.ensureAndroid().Intent.URL = pushConf.JPush.PushIntent
+	if pushConf != nil {
+		n.ensureAndroid().Intent.URL = pushConf.JPush.PushIntent
+	}
 }
 
 func (n *Notification) IOSEnableMutableContent() {
@@ -119,7 +121,9 @@ func (n *Notification3rd) SetAndroid(alert string, title string, extras map[stri
 		Title:  normalizeAndroidNotificationTitle(title, alert),
 		Extras: extras,
 	}
-	android.Intent.URL = pushConf.JPush.PushIntent
+	if pushConf != nil {
+		android.Intent.URL = pushConf.JPush.PushIntent
+	}
 	n.Android = &android
 }
 

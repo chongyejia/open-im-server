@@ -25,6 +25,7 @@ import (
 	"github.com/openimsdk/open-im-server/v3/internal/push/offlinepush/jpush/body"
 	"github.com/openimsdk/open-im-server/v3/internal/push/offlinepush/options"
 	"github.com/openimsdk/open-im-server/v3/pkg/common/config"
+	"github.com/openimsdk/tools/errs"
 	"github.com/openimsdk/tools/log"
 	"github.com/openimsdk/tools/utils/httputil"
 )
@@ -89,7 +90,7 @@ func (j *JPush) Push(ctx context.Context, userIDs []string, title, content strin
 	wg.Wait()
 
 	if androidErr != nil && iosErr != nil {
-		return fmt.Errorf("jpush android push failed: %w; ios push failed: %v", androidErr, iosErr)
+		return errs.WrapMsg(androidErr, "jpush android and ios push failed", "iosErr", iosErr.Error())
 	}
 	return nil
 }
@@ -195,11 +196,7 @@ func (j *JPush) request(ctx context.Context, po body.PushObj, resp *map[string]a
 func jpushResponseError(resp map[string]any) error {
 	errValue, _ := resp["error"].(map[string]any)
 	if len(errValue) == 0 {
-		return fmt.Errorf("jpush push failed")
+		return errs.New("jpush push failed")
 	}
-	return fmt.Errorf(
-		"jpush push failed code=%v message=%v",
-		errValue["code"],
-		errValue["message"],
-	)
+	return errs.New("jpush push failed", "code", errValue["code"], "message", errValue["message"])
 }
